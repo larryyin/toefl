@@ -1838,6 +1838,9 @@ function shuffled(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(
 /* 干扰项必须和题目词同词性、同释义形式（形容词释义以「的」结尾，名词 / 动词不带「的」），
    优先同主题；同词性的词不够时才逐级放宽 */
 function posCat(w){return w.core?inferPos(w)[1]:w.pos.split(" ")[0].replace(".","")}
+function posLabel(w){return w.core?inferPos(w)[0]:w.pos}
+function enDefOf(w){return w.core?((typeof EN_DEF!=="undefined"&&EN_DEF[w.word])?EN_DEF[w.word]:""):w.en}
+function firstExample(w){return w.core?buildExamples(w,inferPos(w)[1],themeInfo(w.theme))[0][0]:w.ex[0][0]}
 function cnForm(w){return /的$/.test(w.cn)?"de":"plain"}
 function pickDistractors(w){
  var cat=posCat(w),form=cnForm(w);
@@ -1923,19 +1926,19 @@ function showQ(){
  var qm=q.mixed?(q.cur%5===4?"spell":"choice"):q.mode;
  if(qm==="choice"){
    $("qSpell").classList.add("hidden");$("qOpts").classList.remove("hidden");
-   $("qWord").textContent=w.word; $("qHint").textContent=(w.phon||"")+" · "+getDetail(w).pos+" —— 选出正确释义";
+   $("qWord").textContent=w.word; $("qHint").textContent=(w.phon||"")+" · "+posLabel(w)+" —— 选出正确释义";
    var opts=shuffled(pickDistractors(w).concat([w.cn]));
    $("qOpts").innerHTML="";
    opts.forEach(function(o){var b=document.createElement("button");b.className="opt";b.textContent=o;b.onclick=function(){answerChoice(b,o===w.cn,w)};$("qOpts").appendChild(b)});
  }else{
    $("qOpts").classList.add("hidden");$("qSpell").classList.remove("hidden");
-   $("qWord").textContent=w.cn; $("qHint").innerHTML="拼写题 · "+getDetail(w).pos+" · 本题考："+formLabel(w)+"<br>锚点 <b style=\"letter-spacing:2px\">"+anchorPattern(w.word)+"</b> · 共 "+w.word.replace(/[^a-zA-Z]/g,"").length+" 个字母"+(getDetail(w).en?"<br>📖 英文释义："+getDetail(w).en:"");
+   $("qWord").textContent=w.cn; $("qHint").innerHTML="拼写题 · "+posLabel(w)+" · 本题考："+formLabel(w)+"<br>锚点 <b style=\"letter-spacing:2px\">"+anchorPattern(w.word)+"</b> · 共 "+w.word.replace(/[^a-zA-Z]/g,"").length+" 个字母"+(enDefOf(w)?"<br>📖 英文释义："+enDefOf(w):"");
    $("spellInput").value=""; setTimeout(function(){$("spellInput").focus()},50);
  }
 }
 function feedback(ok,w,extra){
  var f=$("qFeed");f.className="feedback show "+(ok?"good":"bad");
- f.innerHTML=(ok?"✅ 答对了！ +"+extra+" 分":"❌ 差一点！正确答案是 <b>"+w.word+"</b>（"+w.cn+"）")+(getDetail(w).en?"<br><small>📖 英文释义："+getDetail(w).en+"</small>":"")+"<br><small>"+getDetail(w).ex[0][0].replace(/<[^>]+>/g,"")+"</small>";
+ f.innerHTML=(ok?"✅ 答对了！ +"+extra+" 分":"❌ 差一点！正确答案是 <b>"+w.word+"</b>（"+w.cn+"）")+(enDefOf(w)?"<br><small>📖 英文释义："+enDefOf(w)+"</small>":"")+"<br><small>"+firstExample(w).replace(/<[^>]+>/g,"")+"</small>";
  $("qNext").classList.remove("hidden"); $("qNext").textContent=state.quiz.cur>=state.quiz.list.length-1?"查看结果 🏆":"下一题 →";
  autoSaveSoon();
 }
@@ -1962,7 +1965,7 @@ function formLabel(w){
  if(c==="n"){if(/ing$/.test(s))return "名词（-ing 形式）";if(/(tion|sion)$/.test(s))return "名词（-tion 形式）";if(/er$/.test(s))return "名词（-er 形式）";if(/s$/.test(s))return "名词（以 -s 结尾）";return "名词原形"}
  if(c==="adj"){if(/est$/.test(s))return "形容词最高级";if(/er$/.test(s))return "形容词比较级";return "形容词原形"}
  if(c==="adv"){return /ly$/.test(s)?"副词（-ly 形式）":"副词原形"}
- return getDetail(w).pos;
+ return posLabel(w);
 }
 /* 锚点：首尾字母 + 中间下划线，如 shoot → S _ _ _ T，避免只给中文让用户猜是哪个词 */
 function anchorPattern(word){
@@ -2079,7 +2082,7 @@ function buildAnswerKey(w){
  });
  var myPos=posCat(w);
  ALL.forEach(function(x){if(x.id!==w.id&&x.cn===w.cn&&posCat(x)===myPos)addA(x.word,"syn")});
- var syns=getDetail(w).syn||[];
+ var syns=(w.core?[]:w.syn)||[];
  syns.join(",").split(",").forEach(function(s2){addA(s2,"syn")});
  w._ak={target:target,acc:acc};
  return w._ak;
@@ -2095,8 +2098,8 @@ function gradeSpell(w,raw){
  return{tier:"wrong"};
 }
 function spellFeedback(kind,w,pts,raw,reason){
- var f=$("qFeed"),d=getDetail(w);
- var tail=(d.en?"<br><small>📖 英文释义："+d.en+"</small>":"")+((d.ex&&d.ex[0]&&d.ex[0][0])?"<br><small>"+d.ex[0][0].replace(/<[^>]+>/g,"")+"</small>":"");
+ var f=$("qFeed"),en=enDefOf(w),ex0=firstExample(w);
+ var tail=(en?"<br><small>📖 英文释义："+en+"</small>":"")+(ex0?"<br><small>"+ex0.replace(/<[^>]+>/g,"")+"</small>":"");
  var head="";
  if(kind==="accept"){
    f.className="feedback show good";
